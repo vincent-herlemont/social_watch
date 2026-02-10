@@ -21,3 +21,19 @@ delete-profiles *IDS:
 # Delete all profiles (will prompt for confirmation)
 delete-all-profiles:
     python helpers/delete_profiles.py --all
+
+# Monitor feeds for new posts
+monitor-feeds:
+    python main.py
+
+# Run tests
+test:
+    pytest
+
+# Format code
+format:
+    ruff format .
+
+# Lint code
+lint:
+    ruff check .
