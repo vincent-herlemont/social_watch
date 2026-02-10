@@ -1,42 +1,8 @@
-import sys
 from unittest.mock import MagicMock, patch
 
 import pytest
 
-# Mock dependency modules before importing main
-mock_config = MagicMock()
-mock_config.FEEDS = [
-    {"name": "for_you", "url": "https://x.com"},
-    {"name": "following", "url": "https://x.com"},
-]
-mock_config.SUBJECTS = ["AI", "machine learning"]
-
-mock_db = MagicMock()
-mock_scraper = MagicMock()
-
-sys.modules.setdefault("config", mock_config)
-sys.modules.setdefault("db", mock_db)
-sys.modules.setdefault("scraper", mock_scraper)
-
-import main  # noqa: E402
-
-
-@pytest.fixture(autouse=True)
-def _reset_mocks():
-    """Reset all mocks before each test."""
-    mock_db.reset_mock(side_effect=True, return_value=True)
-    mock_scraper.reset_mock(side_effect=True, return_value=True)
-    mock_config.FEEDS = [
-        {"name": "for_you", "url": "https://x.com"},
-        {"name": "following", "url": "https://x.com"},
-    ]
-    mock_config.SUBJECTS = ["AI", "machine learning"]
-    yield
-
-
-@pytest.fixture
-def mock_client():
-    return MagicMock()
+import main
 
 
 @pytest.fixture
@@ -71,12 +37,26 @@ def sample_posts():
     ]
 
 
+MOCK_FEEDS_2 = [
+    {"name": "for_you", "url": "https://x.com"},
+    {"name": "following", "url": "https://x.com"},
+]
+MOCK_SUBJECTS = ["AI", "machine learning"]
+
+
 class TestMainOrchestration:
     @patch.dict("os.environ", {"SMOOTH_API_KEY": "test-key"})
+    @patch("main.scraper")
+    @patch("main.db")
+    @patch("main.config")
     @patch("main.SmoothClient")
-    def test_main_happy_path(self, mock_smooth_cls, mock_client, sample_posts, capsys):
+    def test_main_happy_path(
+        self, mock_smooth_cls, mock_config, mock_db, mock_scraper, sample_posts, capsys
+    ):
         """Test successful orchestration: scrape feeds, insert posts, print summary."""
-        mock_smooth_cls.return_value = mock_client
+        mock_config.FEEDS = MOCK_FEEDS_2
+        mock_config.SUBJECTS = MOCK_SUBJECTS
+        mock_smooth_cls.return_value = MagicMock()
         mock_scraper.scrape_feed.return_value = sample_posts
         mock_db.insert_post.return_value = 1
 
@@ -86,10 +66,10 @@ class TestMainOrchestration:
         assert mock_scraper.scrape_feed.call_count == 2
         # Verify scraper called with (client, profile_id, feed, subjects)
         first_call = mock_scraper.scrape_feed.call_args_list[0]
-        assert first_call[0][0] is mock_client
+        assert first_call[0][0] is mock_smooth_cls.return_value
         assert first_call[0][1] == "x-automation"
         assert first_call[0][2] == {"name": "for_you", "url": "https://x.com"}
-        assert first_call[0][3] == ["AI", "machine learning"]
+        assert first_call[0][3] == MOCK_SUBJECTS
         assert mock_db.insert_post.call_count == 4  # 2 posts x 2 feeds
 
         output = capsys.readouterr().out
@@ -97,11 +77,17 @@ class TestMainOrchestration:
         assert "2" in output  # number of feeds
 
     @patch.dict("os.environ", {"SMOOTH_API_KEY": "test-key"})
+    @patch("main.scraper")
+    @patch("main.db")
+    @patch("main.config")
     @patch("main.SmoothClient")
-    def test_main_inserts_each_post(self, mock_smooth_cls, mock_client, sample_posts):
+    def test_main_inserts_each_post(
+        self, mock_smooth_cls, mock_config, mock_db, mock_scraper, sample_posts
+    ):
         """Test that each post from scraper is passed to db.insert_post."""
-        mock_smooth_cls.return_value = mock_client
         mock_config.FEEDS = [{"name": "for_you", "url": "https://x.com"}]
+        mock_config.SUBJECTS = MOCK_SUBJECTS
+        mock_smooth_cls.return_value = MagicMock()
         mock_scraper.scrape_feed.return_value = sample_posts
         mock_db.insert_post.return_value = 1
 
@@ -116,12 +102,23 @@ class TestMainOrchestration:
 
 class TestMainErrorHandling:
     @patch.dict("os.environ", {"SMOOTH_API_KEY": "test-key"})
+    @patch("main.scraper")
+    @patch("main.db")
+    @patch("main.config")
     @patch("main.SmoothClient")
     def test_feed_error_continues_to_next(
-        self, mock_smooth_cls, mock_client, sample_posts, capsys
+        self,
+        mock_smooth_cls,
+        mock_config,
+        mock_db,
+        mock_scraper,
+        sample_posts,
+        capsys,
     ):
         """Test that if one feed fails, the next feed is still scraped."""
-        mock_smooth_cls.return_value = mock_client
+        mock_config.FEEDS = MOCK_FEEDS_2
+        mock_config.SUBJECTS = MOCK_SUBJECTS
+        mock_smooth_cls.return_value = MagicMock()
         mock_scraper.scrape_feed.side_effect = [
             Exception("Network error"),
             sample_posts,
@@ -137,12 +134,17 @@ class TestMainErrorHandling:
         assert "Network error" in output
 
     @patch.dict("os.environ", {"SMOOTH_API_KEY": "test-key"})
+    @patch("main.scraper")
+    @patch("main.db")
+    @patch("main.config")
     @patch("main.SmoothClient")
     def test_all_feeds_attempted_on_failures(
-        self, mock_smooth_cls, mock_client, capsys
+        self, mock_smooth_cls, mock_config, mock_db, mock_scraper, capsys
     ):
         """Test that all feeds are attempted even when some fail."""
-        mock_smooth_cls.return_value = mock_client
+        mock_config.FEEDS = MOCK_FEEDS_2
+        mock_config.SUBJECTS = MOCK_SUBJECTS
+        mock_smooth_cls.return_value = MagicMock()
         mock_scraper.scrape_feed.side_effect = Exception("fail")
 
         main.main()
@@ -162,10 +164,17 @@ class TestMainErrorHandling:
 
 class TestMainSummaryOutput:
     @patch.dict("os.environ", {"SMOOTH_API_KEY": "test-key"})
+    @patch("main.scraper")
+    @patch("main.db")
+    @patch("main.config")
     @patch("main.SmoothClient")
-    def test_summary_format(self, mock_smooth_cls, mock_client, sample_posts, capsys):
+    def test_summary_format(
+        self, mock_smooth_cls, mock_config, mock_db, mock_scraper, sample_posts, capsys
+    ):
         """Test summary shows total posts and feed count."""
-        mock_smooth_cls.return_value = mock_client
+        mock_config.FEEDS = MOCK_FEEDS_2
+        mock_config.SUBJECTS = MOCK_SUBJECTS
+        mock_smooth_cls.return_value = MagicMock()
         mock_scraper.scrape_feed.return_value = sample_posts
         mock_db.insert_post.return_value = 1
 
@@ -178,12 +187,17 @@ class TestMainSummaryOutput:
         assert "following" in output
 
     @patch.dict("os.environ", {"SMOOTH_API_KEY": "test-key"})
+    @patch("main.scraper")
+    @patch("main.db")
+    @patch("main.config")
     @patch("main.SmoothClient")
     def test_summary_with_failed_feed(
-        self, mock_smooth_cls, mock_client, sample_posts, capsys
+        self, mock_smooth_cls, mock_config, mock_db, mock_scraper, sample_posts, capsys
     ):
         """Test summary shows failed feeds in output."""
-        mock_smooth_cls.return_value = mock_client
+        mock_config.FEEDS = MOCK_FEEDS_2
+        mock_config.SUBJECTS = MOCK_SUBJECTS
+        mock_smooth_cls.return_value = MagicMock()
         mock_scraper.scrape_feed.side_effect = [
             Exception("timeout"),
             sample_posts,
@@ -197,11 +211,17 @@ class TestMainSummaryOutput:
         assert "following" in output
 
     @patch.dict("os.environ", {"SMOOTH_API_KEY": "test-key"})
+    @patch("main.scraper")
+    @patch("main.db")
+    @patch("main.config")
     @patch("main.SmoothClient")
-    def test_summary_empty_feeds(self, mock_smooth_cls, mock_client, capsys):
+    def test_summary_empty_feeds(
+        self, mock_smooth_cls, mock_config, mock_db, mock_scraper, capsys
+    ):
         """Test summary when no feeds configured."""
-        mock_smooth_cls.return_value = mock_client
         mock_config.FEEDS = []
+        mock_config.SUBJECTS = MOCK_SUBJECTS
+        mock_smooth_cls.return_value = MagicMock()
 
         main.main()
 
