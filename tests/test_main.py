@@ -35,16 +35,8 @@ def _reset_mocks():
 
 
 @pytest.fixture
-def mock_session():
-    session = MagicMock()
-    return session
-
-
-@pytest.fixture
-def mock_client(mock_session):
-    client = MagicMock()
-    client.open_session.return_value = mock_session
-    return client
+def mock_client():
+    return MagicMock()
 
 
 @pytest.fixture
@@ -91,12 +83,14 @@ class TestMainOrchestration:
         main.main()
 
         mock_db.init_db.assert_called_once()
-        mock_client.open_session.assert_called_once_with(
-            profile_id="x-automation", url="https://x.com"
-        )
         assert mock_scraper.scrape_feed.call_count == 2
+        # Verify scraper called with (client, profile_id, feed, subjects)
+        first_call = mock_scraper.scrape_feed.call_args_list[0]
+        assert first_call[0][0] is mock_client
+        assert first_call[0][1] == "x-automation"
+        assert first_call[0][2] == {"name": "for_you", "url": "https://x.com"}
+        assert first_call[0][3] == ["AI", "machine learning"]
         assert mock_db.insert_post.call_count == 4  # 2 posts x 2 feeds
-        mock_client.open_session.return_value.close.assert_called_once()
 
         output = capsys.readouterr().out
         assert "4" in output  # total new posts
@@ -138,23 +132,22 @@ class TestMainErrorHandling:
 
         assert mock_scraper.scrape_feed.call_count == 2
         assert mock_db.insert_post.call_count == 2  # only second feed's posts
-        mock_client.open_session.return_value.close.assert_called_once()
 
         output = capsys.readouterr().out
         assert "Network error" in output
 
     @patch.dict("os.environ", {"SMOOTH_API_KEY": "test-key"})
     @patch("main.SmoothClient")
-    def test_session_closed_even_on_all_failures(
+    def test_all_feeds_attempted_on_failures(
         self, mock_smooth_cls, mock_client, capsys
     ):
-        """Test that session is closed even when all feeds fail."""
+        """Test that all feeds are attempted even when some fail."""
         mock_smooth_cls.return_value = mock_client
         mock_scraper.scrape_feed.side_effect = Exception("fail")
 
         main.main()
 
-        mock_client.open_session.return_value.close.assert_called_once()
+        assert mock_scraper.scrape_feed.call_count == 2
 
     @patch.dict("os.environ", {}, clear=True)
     @patch("main.load_dotenv")
@@ -214,4 +207,3 @@ class TestMainSummaryOutput:
 
         output = capsys.readouterr().out
         assert "0" in output
-        mock_client.open_session.return_value.close.assert_called_once()
