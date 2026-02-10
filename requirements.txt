@@ -1,0 +1,2 @@
+smooth-py==0.4.1.post1
+python-dotenv==1.2.1
