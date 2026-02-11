@@ -6,6 +6,7 @@ from smooth import SmoothClient
 
 load_dotenv()
 
+
 def delete_single_profile(client, profile_id):
     """Delete a single profile by ID."""
     try:
@@ -15,6 +16,7 @@ def delete_single_profile(client, profile_id):
     except Exception as e:
         print(f"  ❌ Failed to delete profile {profile_id}: {e}")
         return False
+
 
 def delete_all_profiles(client):
     """Delete all profiles with confirmation."""
@@ -32,7 +34,7 @@ def delete_all_profiles(client):
         print("\n  This action cannot be undone!")
         confirmation = input("\nType 'yes' to confirm deletion: ").strip().lower()
 
-        if confirmation != 'yes':
+        if confirmation != "yes":
             print("\n❌ Deletion cancelled.\n")
             return
 
@@ -46,15 +48,16 @@ def delete_all_profiles(client):
             else:
                 fail_count += 1
 
-        print(f"\n{'='*60}")
+        print(f"\n{'=' * 60}")
         print(f"✅ Deleted: {success_count} profile(s)")
         if fail_count > 0:
             print(f"❌ Failed: {fail_count} profile(s)")
-        print(f"{'='*60}\n")
+        print(f"{'=' * 60}\n")
 
     except Exception as e:
         print(f"❌ Error listing profiles: {e}")
         sys.exit(1)
+
 
 def main():
     parser = argparse.ArgumentParser(
@@ -67,19 +70,15 @@ Examples:
 
   # Delete all profiles
   python delete_profiles.py --all
-        """
+        """,
     )
 
-    parser.add_argument(
-        'profile_ids',
-        nargs='*',
-        help='Profile IDs to delete'
-    )
+    parser.add_argument("profile_ids", nargs="*", help="Profile IDs to delete")
 
     parser.add_argument(
-        '--all',
-        action='store_true',
-        help='Delete all profiles (will prompt for confirmation)'
+        "--all",
+        action="store_true",
+        help="Delete all profiles (will prompt for confirmation)",
     )
 
     args = parser.parse_args()
@@ -101,9 +100,9 @@ Examples:
     try:
         client = SmoothClient(api_key=api_key)
 
-        print("\n" + "="*60)
+        print("\n" + "=" * 60)
         print("🗑️  DELETE SMOOTH PROFILES")
-        print("="*60 + "\n")
+        print("=" * 60 + "\n")
 
         if args.all:
             delete_all_profiles(client)
@@ -118,15 +117,16 @@ Examples:
                 else:
                     fail_count += 1
 
-            print(f"\n{'='*60}")
+            print(f"\n{'=' * 60}")
             print(f"✅ Deleted: {success_count} profile(s)")
             if fail_count > 0:
                 print(f"❌ Failed: {fail_count} profile(s)")
-            print(f"{'='*60}\n")
+            print(f"{'=' * 60}\n")
 
     except Exception as e:
         print(f"❌ Error: {e}")
         sys.exit(1)
+
 
 if __name__ == "__main__":
     main()

@@ -5,6 +5,7 @@ from smooth import SmoothClient
 
 load_dotenv()
 
+
 def main():
     try:
         api_key = os.environ.get("SMOOTH_API_KEY")
@@ -16,9 +17,9 @@ def main():
         client = SmoothClient(api_key=api_key)
         profiles = client.list_profiles()
 
-        print("\n" + "="*60)
+        print("\n" + "=" * 60)
         print("🗂️  SMOOTH BROWSER PROFILES")
-        print("="*60 + "\n")
+        print("=" * 60 + "\n")
 
         if profiles:
             print(f"Found {len(profiles)} profile(s):\n")
@@ -29,7 +30,7 @@ def main():
             print("  No profiles found.")
             print("  Profiles will be created automatically when opening sessions.\n")
 
-        print("="*60 + "\n")
+        print("=" * 60 + "\n")
 
     except KeyError as e:
         print(f"❌ Error: Missing environment variable {e}")
@@ -37,6 +38,7 @@ def main():
     except Exception as e:
         print(f"❌ Error: {e}")
         sys.exit(1)
+
 
 if __name__ == "__main__":
     main()
