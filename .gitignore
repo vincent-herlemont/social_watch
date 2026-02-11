@@ -40,3 +40,4 @@ htmlcov/
 # Project specific
 .session_info.txt
 .notes/
+*.db

@@ -17,31 +17,30 @@ except FileNotFoundError:
     exit(1)
 
 print(f"🤖 Running automation task with profile: {profile_id}")
-print(f"{'='*60}\n")
+print(f"{'=' * 60}\n")
 
 handle = client.run(
     task="""
     Search for "@elonmusk" on X (Twitter).
     Find his profile and follow him.
     """,
-    profile_id=profile_id
+    profile_id=profile_id,
 )
 
 result = handle.result()
 
-print(f"\n{'='*60}")
-print(f"✅ Task completed!")
-print(f"{'='*60}")
-print(f"\n📊 Agent response:")
+print(f"\n{'=' * 60}")
+print("✅ Task completed!")
+print(f"{'=' * 60}")
+print("\n📊 Agent response:")
 print(f"{result.output}")
 print(f"\n🎥 Recording URL: {result.recording_url or 'N/A'}")
 
 # Close the session
 client.close_session(live_id)
-print(f"\n🔒 Session closed and profile saved.")
-print(f"{'='*60}\n")
+print("\n🔒 Session closed and profile saved.")
+print(f"{'=' * 60}\n")
 
 # Clean up
-import os as os_module
-if os_module.path.exists(".session_info.txt"):
-    os_module.remove(".session_info.txt")
+if os.path.exists(".session_info.txt"):
+    os.remove(".session_info.txt")
